@@ -22,6 +22,12 @@ public static class GameHandlers
     [Query("game.progress", Topics.Game, Topics.Events, Topics.Party, Topics.Box)]
     public static GameProgress Progress(Game game) => game.Progress.ToDto();
 
+    /// <summary>
+    /// Lists the species the save's Pokédex has seen and caught, or null when the save has no Pokédex.
+    /// </summary>
+    [Query("game.pokedex", Topics.Game, Topics.Events, Topics.Party, Topics.Box)]
+    public static GamePokedex? Pokedex(Game game) => game.Pokedex?.ToDto();
+
     // Serialising compacts LGPE storage, which moves box slots.
     [Command("game.file", Topics.Party, Topics.Box)]
     public static LoadedSave? File(Session session) => session.Game?.ToFile(session.FileName);

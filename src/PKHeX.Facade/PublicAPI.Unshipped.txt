@@ -726,3 +726,21 @@ virtual PKHeX.Facade.Pokemons.ExperienceRange.Equals(PKHeX.Facade.Pokemons.Exper
 virtual PKHeX.Facade.Pokemons.ExperienceRange.PrintMembers(System.Text.StringBuilder! builder) -> bool
 PKHeX.Facade.Pokemons.ExperienceRange.ExperienceRange(PKHeX.Facade.Pokemons.ExperienceRange! original) -> void
 PKHeX.Facade.PokemonParty.Members() -> System.Collections.Generic.IEnumerable<(int Slot, PKHeX.Facade.Pokemons.Pokemon! Pokemon)>!
+PKHeX.Facade.Game.Pokedex.get -> PKHeX.Facade.PokedexSpecies?
+PKHeX.Facade.PokedexSpecies
+PKHeX.Facade.PokedexSpecies.Caught.get -> System.Collections.Generic.IReadOnlyList<int>!
+PKHeX.Facade.PokedexSpecies.Caught.init -> void
+PKHeX.Facade.PokedexSpecies.Deconstruct(out System.Collections.Generic.IReadOnlyList<int>! Seen, out System.Collections.Generic.IReadOnlyList<int>! Caught) -> void
+PKHeX.Facade.PokedexSpecies.PokedexSpecies(PKHeX.Facade.PokedexSpecies! original) -> void
+PKHeX.Facade.PokedexSpecies.PokedexSpecies(System.Collections.Generic.IReadOnlyList<int>! Seen, System.Collections.Generic.IReadOnlyList<int>! Caught) -> void
+PKHeX.Facade.PokedexSpecies.Seen.get -> System.Collections.Generic.IReadOnlyList<int>!
+PKHeX.Facade.PokedexSpecies.Seen.init -> void
+override PKHeX.Facade.PokedexSpecies.Equals(object? obj) -> bool
+override PKHeX.Facade.PokedexSpecies.GetHashCode() -> int
+override PKHeX.Facade.PokedexSpecies.ToString() -> string!
+static PKHeX.Facade.PokedexSpecies.operator !=(PKHeX.Facade.PokedexSpecies? left, PKHeX.Facade.PokedexSpecies? right) -> bool
+static PKHeX.Facade.PokedexSpecies.operator ==(PKHeX.Facade.PokedexSpecies? left, PKHeX.Facade.PokedexSpecies? right) -> bool
+virtual PKHeX.Facade.PokedexSpecies.<Clone>$() -> PKHeX.Facade.PokedexSpecies!
+virtual PKHeX.Facade.PokedexSpecies.EqualityContract.get -> System.Type!
+virtual PKHeX.Facade.PokedexSpecies.Equals(PKHeX.Facade.PokedexSpecies? other) -> bool
+virtual PKHeX.Facade.PokedexSpecies.PrintMembers(System.Text.StringBuilder! builder) -> bool
