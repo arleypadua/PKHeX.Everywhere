@@ -385,6 +385,14 @@ export interface GameOverview {
   formatId: string | null
 }
 
+/** The species a save's Pokédex has registered, returned by `game.pokedex`. */
+export interface GamePokedex {
+  /** National Pokédex numbers of the species the Pokédex has seen, caught ones included. */
+  seen: number[]
+  /** National Pokédex numbers of the species the Pokédex has caught. */
+  caught: number[]
+}
+
 /** How far the trainer has got, returned by `game.progress`. */
 export interface GameProgress {
   /** The play time the save records, or null when the save has none, such as a Stadium or Box save. */

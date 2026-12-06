@@ -66,6 +66,7 @@ public class Game
     public MysteryGiftAlbum? MysteryGifts { get; }
     public GameEvents? Events => _events.Value;
     public Progress Progress => Progress.Of(SaveFile);
+    public PokedexSpecies? Pokedex => PokedexSpecies.Of(SaveFile);
     public Badges? Badges => Badges.Of(SaveFile);
 
     public GameVersionDefinition SaveVersion => GameVersionRepository.Instance.Get(SaveFile.Version);
