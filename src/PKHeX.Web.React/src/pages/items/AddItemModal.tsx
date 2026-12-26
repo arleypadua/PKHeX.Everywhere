@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Flex, InputNumber, Modal } from 'antd'
 import type { AddableItem, Pouch } from '@pkhex-everywhere/engine'
+import { ItemDescription } from '../../components/ItemDescription'
 import { ItemSelect } from '../../components/ItemSelect'
 import { useSetItem } from './useSetItem'
 
@@ -13,6 +14,7 @@ export function AddItemModal({ pouch, onClose }: AddItemModalProps) {
   const [item, setItem] = useState<AddableItem>()
   const [count, setCount] = useState<number | null>(null)
   const { submit, saving } = useSetItem()
+  const addableItems = [...pouch.addable].sort((a, b) => a.name.localeCompare(b.name))
 
   const selectItem = (selected: AddableItem) => {
     setItem(selected)
@@ -34,7 +36,8 @@ export function AddItemModal({ pouch, onClose }: AddItemModalProps) {
       okButtonProps={{ disabled: !item || count === null }}
     >
       <Flex vertical align="center" gap={20}>
-        <ItemSelect items={pouch.addable} value={item?.id} onChange={selectItem} />
+        <ItemSelect items={addableItems} value={item?.id} onChange={selectItem} />
+        {item && <ItemDescription name={item.name} />}
         <InputNumber<number>
           placeholder="Quantity"
           min={1}

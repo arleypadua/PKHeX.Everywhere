@@ -1,5 +1,7 @@
-import { Button, Table, type TableColumnsType } from 'antd'
+import { useState } from 'react'
+import { Button, Descriptions, Popover, Table, type TableColumnsType } from 'antd'
 import type { OwnedItem } from '@pkhex-everywhere/engine'
+import { ItemDescription } from './ItemDescription'
 import { ItemIcon } from './ItemIcon'
 import { NumberFilter } from './filters/NumberFilter'
 import { containsText } from './filters/containsText'
@@ -20,9 +22,15 @@ export function ItemsTable({ items, onEdit }: ItemsTableProps) {
     {
       title: 'Name',
       dataIndex: 'name',
+      render: (_, item) => <ItemInfo item={item} />,
       sorter: (a, b) => a.name.localeCompare(b.name),
       filterDropdown: (props) => <TextFilter {...props} placeholder="Name" />,
       onFilter: (value, item) => containsText(item.name, value),
+    },
+    {
+      title: 'Description',
+      key: 'description',
+      render: (_, item) => <ItemDescription name={item.name} isUnknown={item.isUnknown} />,
     },
     {
       title: 'Amount',
@@ -44,12 +52,43 @@ export function ItemsTable({ items, onEdit }: ItemsTableProps) {
 
   return (
     <Table
-      rowKey="id"
+      rowKey={(item) => (item.isUnknown ? item.name : item.id)}
       dataSource={items}
       columns={columns}
       size="small"
       scroll={{ x: 'max-content' }}
       pagination={{ hideOnSinglePage: true }}
     />
+  )
+}
+
+function ItemInfo({ item }: { item: OwnedItem }) {
+  const [open, setOpen] = useState(false)
+
+  return (
+    <Popover
+      title={item.name}
+      trigger="hover"
+      onOpenChange={setOpen}
+      content={
+        <Descriptions
+          size="small"
+          column={1}
+          items={[
+            { key: 'id', label: 'ID', children: item.id },
+            { key: 'index', label: 'Index', children: item.index },
+            { key: 'amount', label: 'Amount', children: item.count },
+            { key: 'max', label: 'Max', children: item.maxCount },
+            {
+              key: 'description',
+              label: 'Description',
+              children: <ItemDescription name={item.name} isUnknown={item.isUnknown} enabled={open} />,
+            },
+          ]}
+        />
+      }
+    >
+      <span style={{ cursor: 'help' }}>{item.name}</span>
+    </Popover>
   )
 }
