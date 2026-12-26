@@ -41,28 +41,15 @@ interface ItemDescriptionProps {
 }
 
 export function ItemDescription({ name, isUnknown = false, enabled = true }: ItemDescriptionProps) {
-  const [description, setDescription] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [result, setResult] = useState<{ name: string; status: 'loading' | 'failed' | 'loaded' } | null>(null)
+  const apiName = itemApiName(name)
 
   useEffect(() => {
     if (!enabled || isUnknown) return
-
-    const apiName = itemApiName(name)
-    if (!apiName) {
-      setFailed(true)
-      return
-    }
-
-    const cached = descriptionCache.get(apiName)
-    if (cached !== undefined) {
-      setDescription(cached)
-      return
-    }
+    if (!apiName || descriptionCache.has(apiName)) return
 
     let cancelled = false
-    setLoading(true)
-    setFailed(false)
+    setResult({ name: apiName, status: 'loading' })
     void fetch(`${itemApiUrl}/${apiName}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`Item description request failed: ${response.status}`)
@@ -70,22 +57,21 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
       })
       .then((value) => {
         descriptionCache.set(apiName, value)
-        if (!cancelled) setDescription(value)
+        if (!cancelled) setResult({ name: apiName, status: 'loaded' })
       })
       .catch(() => {
-        if (!cancelled) setFailed(true)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) setResult({ name: apiName, status: 'failed' })
       })
 
     return () => {
       cancelled = true
     }
-  }, [enabled, isUnknown, name])
+  }, [apiName, enabled, isUnknown])
 
   if (!enabled) return 'Hover to load description'
-  if (loading) return 'Loading...'
-  if (failed) return 'Description unavailable'
-  return description ?? 'No description available'
+  if (isUnknown) return 'No description available'
+  if (!apiName) return 'Description unavailable'
+  if (descriptionCache.has(apiName)) return descriptionCache.get(apiName) ?? 'No description available'
+  if (result?.name === apiName && result.status === 'failed') return 'Description unavailable'
+  return 'Loading...'
 }

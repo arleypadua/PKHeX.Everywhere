@@ -21,17 +21,18 @@ interface ItemIconProps {
 }
 
 export function ItemIcon({ name }: ItemIconProps) {
-  const [failed, setFailed] = useState(false)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
 
   if (!name) return null
-  if (failed) return <QuestionOutlined aria-label={name} />
+  const src = `${spritesUrl}/${itemSpriteName(name)}.png`
+  if (src === failedSrc) return <QuestionOutlined aria-label={name} />
 
   return (
     <img
       alt={name}
-      src={`${spritesUrl}/${itemSpriteName(name)}.png`}
+      src={src}
       style={{ width: 30 }}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
     />
   )
 }
