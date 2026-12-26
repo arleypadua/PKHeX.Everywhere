@@ -5,6 +5,7 @@ import { itemAlias, itemSlug, zCrystalName } from './itemName'
 const itemApiUrl = 'https://pokeapi.co/api/v2/item'
 const descriptionCache = new Map<string, string | null>()
 const pendingDescriptions = new Map<string, Promise<string | null>>()
+const descriptionListeners = new Map<string, Set<() => void>>()
 
 const versionGroups: Record<number, string> = {
   1: 'ruby-sapphire', 2: 'ruby-sapphire', 3: 'emerald', 4: 'firered-leafgreen', 5: 'firered-leafgreen',
@@ -128,6 +129,7 @@ function getDescription(cacheKey: string, apiName: string, versionGroup: string)
   const request = loadDescription(apiName, versionGroup)
     .then((value) => {
       descriptionCache.set(cacheKey, value)
+      descriptionListeners.get(cacheKey)?.forEach((listener) => listener())
       return value
     })
     .finally(() => pendingDescriptions.delete(cacheKey))
@@ -149,21 +151,27 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
   const cacheKey = `${versionGroup}:${apiName}`
 
   useEffect(() => {
-    if (!enabled || isUnknown || !versionGroup) return
-    if (!apiName || descriptionCache.has(cacheKey)) return
+    if (!enabled || isUnknown || !versionGroup || !apiName) return
 
     let cancelled = false
-    setResult({ name: cacheKey, status: 'loading' })
-    void getDescription(cacheKey, apiName, versionGroup)
-      .then(() => {
-        if (!cancelled) setResult({ name: cacheKey, status: 'loaded' })
-      })
-      .catch(() => {
+    const listeners = descriptionListeners.get(cacheKey) ?? new Set()
+    const notify = () => setResult({ name: cacheKey, status: 'loaded' })
+    listeners.add(notify)
+    descriptionListeners.set(cacheKey, listeners)
+
+    if (descriptionCache.has(cacheKey)) {
+      notify()
+    } else {
+      setResult({ name: cacheKey, status: 'loading' })
+      void getDescription(cacheKey, apiName, versionGroup).catch(() => {
         if (!cancelled) setResult({ name: cacheKey, status: 'failed' })
       })
+    }
 
     return () => {
       cancelled = true
+      listeners.delete(notify)
+      if (listeners.size === 0) descriptionListeners.delete(cacheKey)
     }
   }, [apiName, cacheKey, enabled, isUnknown, versionGroup])
 

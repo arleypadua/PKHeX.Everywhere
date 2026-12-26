@@ -340,6 +340,26 @@ describe('ItemDescription', () => {
     expect(container.textContent).toBe('Recovered.')
   })
 
+  it.each([
+    ['Retry Notification Test Item', response('Recovered for both.'), 'Recovered for both.'],
+    ['Retry Empty Notification Test Item', response(''), 'No description available'],
+  ])('updates an existing failed description when another subscriber retries %s', async (name, successfulResponse, expected) => {
+    let resolve!: (value: Response) => void
+    const fetch = vi.fn()
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockReturnValueOnce(new Promise<Response>((done) => { resolve = done }))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<><ItemDescription name={name} /><ItemDescription name={name} enabled={false} /></>)
+
+    await act(async () => {})
+    expect(container.textContent).toBe('Description unavailableHover to load description')
+    rerender(<><ItemDescription name={name} /><ItemDescription name={name} /></>)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toBe('Description unavailableLoading...')
+    await act(async () => resolve(successfulResponse))
+    expect(container.textContent).toBe(expected + expected)
+  })
+
   it('reuses an in-flight lookup when its subscriber remounts', async () => {
     let resolve!: (value: Response) => void
     const fetch = vi.fn().mockReturnValue(new Promise<Response>((done) => { resolve = done }))
