@@ -1,0 +1,194 @@
+import { act } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '../testing/render'
+import { ItemDescription } from './ItemDescription'
+
+const game = vi.hoisted(() => ({ versionId: 3, formatId: null as string | null }))
+vi.mock('@pkhex-everywhere/react', () => ({ useQuery: () => game }))
+
+const response = (text: string) =>
+  ({ ok: true, json: async () => ({ flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'emerald' }, text }] }) }) as Response
+
+beforeEach(() => {
+  game.versionId = 3
+  game.formatId = null
+})
+afterEach(() => vi.unstubAllGlobals())
+
+describe('ItemDescription', () => {
+  it('shows cached text after switching from a pending or failed request', async () => {
+    let resolvePending!: (response: Response) => void
+    const pending = new Promise<Response>((resolve) => { resolvePending = resolve })
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(response('Restores health.'))
+      .mockReturnValueOnce(pending)
+      .mockRejectedValueOnce(new Error('Offline'))
+    vi.stubGlobal('fetch', fetch)
+
+    const { container, rerender } = render(<ItemDescription name="Cache Test Potion" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Restores health.')
+
+    rerender(<ItemDescription name="Pending Test Item" />)
+    expect(container.textContent).toBe('Loading...')
+    rerender(<ItemDescription name="Cache Test Potion" />)
+    expect(container.textContent).toBe('Restores health.')
+    await act(async () => resolvePending(response('Other item.')))
+    expect(container.textContent).toBe('Restores health.')
+
+    rerender(<ItemDescription name="Failed Test Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Description unavailable')
+    rerender(<ItemDescription name="Cache Test Potion" />)
+    expect(container.textContent).toBe('Restores health.')
+  })
+
+  it('does not show an official description for an unknown item', async () => {
+    const fetch = vi.fn().mockResolvedValue(response('Official item description.'))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="Official Test Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Official item description.')
+
+    rerender(<ItemDescription name="Official Test Item" isUnknown />)
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not show a pending result after the item becomes unknown', async () => {
+    let resolvePending!: (response: Response) => void
+    const fetch = vi.fn().mockReturnValue(new Promise<Response>((resolve) => { resolvePending = resolve }))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="Pending Unknown Test Item" />)
+    expect(container.textContent).toBe('Loading...')
+    rerender(<ItemDescription name="Pending Unknown Test Item" isUnknown />)
+    expect(container.textContent).toBe('No description available')
+    await act(async () => resolvePending(response('Official item description.')))
+    expect(container.textContent).toBe('No description available')
+  })
+
+  it.each([
+    ['TM01', 'tm01', 3],
+    ['TR 1', 'tr01', 3],
+    ['TM009', 'tm09', 3],
+    ['TR000', 'tr00', 3],
+    ['TM100', 'tm100', 3],
+    ["King's Rock", 'kings-rock', 3],
+    ['King\u2019s Rock', 'kings-rock', 1],
+  ])('looks up %s with the PokeAPI name %s', async (name, slug, versionId) => {
+    const fetch = vi.fn().mockResolvedValue(response('Item description.'))
+    vi.stubGlobal('fetch', fetch)
+    game.versionId = versionId
+    render(<ItemDescription name={name} />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
+  })
+
+  it.each([
+    ['Storage Key (DPPt)', 'storage-key', 10, 'diamond-pearl'],
+    ['Storage Key (DPPt)', 'storage-key', 12, 'platinum'],
+    ['Storage Key (OR/AS)', 'storage-key--sea-mauville', 26, 'omega-ruby-alpha-sapphire'],
+    ['S.S. Ticket (HG/SS)', 'ss-ticket', 7, 'heartgold-soulsilver'],
+    ['S.S. Ticket (OR/AS)', 'ss-ticket--hoenn', 26, 'omega-ruby-alpha-sapphire'],
+    ['S.S. Ticket (GP/GE)', 'ss-ticket--letsgo', 42, 'lets-go-pikachu-lets-go-eevee'],
+    ['S.S. Ticket', 'ss-ticket', 3, 'emerald'],
+  ])('looks up %s for %s in the selected game', async (name, slug, versionId, group) => {
+    game.versionId = versionId
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'other-game' }, text: 'Wrong game.' },
+          { language: { name: 'en' }, version_group: { name: group }, text: `${group} description.` },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name={name} />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
+    expect(container.textContent).toBe(`${group} description.`)
+  })
+
+  it.each([
+    ['Storage Key (DPPt)', 3],
+    ['Storage Key (OR/AS)', 10],
+    ['S.S. Ticket (HG/SS)', 4],
+    ['S.S. Ticket (OR/AS)', 7],
+    ['S.S. Ticket (GP/GE)', 26],
+  ])('does not use %s for a different game', (name, versionId) => {
+    game.versionId = versionId
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name={name} />)
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('uses the game-specific description for an HM with a generation suffix', async () => {
+    game.versionId = 12
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'emerald' }, text: 'Dive.' },
+          { language: { name: 'en' }, version_group: { name: 'platinum' }, text: 'Rock Climb.' },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="HM08 (G4)" />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith('https://pokeapi.co/api/v2/item/hm08')
+    expect(container.textContent).toBe('Rock Climb.')
+  })
+
+  it('uses the loaded game version and keeps cached descriptions separate', async () => {
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text: 'Older description.' },
+          { language: { name: 'en' }, version_group: { name: 'emerald' }, text: 'Emerald description.' },
+          { language: { name: 'en' }, version_group: { name: 'black-white' }, text: 'Black and White description.' },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="Versioned Test Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Emerald description.')
+
+    game.versionId = 21
+    rerender(<ItemDescription name="Versioned Test Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Black and White description.')
+
+    game.versionId = 3
+    rerender(<ItemDescription name="Versioned Test Item" />)
+    expect(container.textContent).toBe('Emerald description.')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not substitute a different game description when the version is missing', async () => {
+    const fetch = vi.fn().mockResolvedValue(response('Emerald description.'))
+    vi.stubGlobal('fetch', fetch)
+    game.versionId = 21
+    const { container } = render(<ItemDescription name="Missing Version Test Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('No description available')
+  })
+
+  it('does not fetch official descriptions for ROM hacks or unsupported games', () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    game.formatId = 'unbound'
+    const { container, rerender } = render(<ItemDescription name="Potion" />)
+    expect(container.textContent).toBe('No description available')
+    game.formatId = null
+    game.versionId = 255
+    rerender(<ItemDescription name="Potion" />)
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
