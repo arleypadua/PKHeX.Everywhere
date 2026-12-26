@@ -18,6 +18,12 @@ describe('ItemIcon', () => {
   })
 
   it.each([
+    ['Basement Key (HG/SS)', 'basement-key'],
+    ['Basement Key (OR/AS)', 'basement-key--new-mauville'],
+    ['Card Key (HG/SS)', 'card-key'],
+    ['Secret Key (Pt)', 'secret-key'],
+    ['Fishing Rod (SM)', 'fishing-rod'],
+    ['Fishing Rod (SW/SH)', 'fishing-rod--galar'],
     ['BrightPowder', 'bright-powder'],
     ['Elixer', 'elixir'],
     ['Max Elixer', 'max-elixir'],

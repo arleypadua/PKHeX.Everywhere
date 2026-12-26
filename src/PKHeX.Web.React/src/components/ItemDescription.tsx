@@ -28,11 +28,21 @@ interface PokeApiItem {
   machines?: { machine?: { url?: unknown }; version_group?: { name?: unknown } }[]
 }
 
-const crystalReferences = new Set([
+const gen1References = new Set([
+  'elixir', 'hyper-potion', 'max-elixir', 'potion', 'rare-candy', 'ss-ticket', 'super-potion',
+])
+
+const gen2References = new Set([
   'bright-powder', 'elixir', 'hyper-potion', 'leftovers', 'max-elixir', 'potion', 'rare-candy', 'ss-ticket', 'super-potion',
 ])
 
 const qualifiedItems: Record<string, { apiName: string; versionGroups: string[] }> = {
+  'basement-key-hg-ss': { apiName: 'basement-key', versionGroups: ['heartgold-soulsilver'] },
+  'basement-key-or-as': { apiName: 'basement-key--new-mauville', versionGroups: ['omega-ruby-alpha-sapphire'] },
+  'card-key-hg-ss': { apiName: 'card-key', versionGroups: ['heartgold-soulsilver'] },
+  'secret-key-pt': { apiName: 'secret-key', versionGroups: ['platinum'] },
+  'fishing-rod-sm': { apiName: 'fishing-rod', versionGroups: ['sun-moon', 'ultra-sun-ultra-moon'] },
+  'fishing-rod-sw-sh': { apiName: 'fishing-rod--galar', versionGroups: ['sword-shield'] },
   'storage-key-dppt': { apiName: 'storage-key', versionGroups: ['diamond-pearl', 'platinum'] },
   'storage-key-or-as': { apiName: 'storage-key--sea-mauville', versionGroups: ['omega-ruby-alpha-sapphire'] },
   's-s-ticket-hg-ss': { apiName: 'ss-ticket', versionGroups: ['heartgold-soulsilver'] },
@@ -49,8 +59,7 @@ const itemApiName = (name: string, versionGroup: string | undefined) => {
   const slug = itemSlug(name)
   const qualified = qualifiedItems[slug]
   if (qualified) return versionGroup && qualified.versionGroups.includes(versionGroup) ? qualified.apiName : null
-  if (versionGroup === 'crystal' || versionGroup === 'gold-silver' || slug === 's-s-ticket') return itemAlias(slug)
-  return slug
+  return itemAlias(slug)
 }
 
 function descriptionOf(data: unknown, versionGroup: string): string | null {
@@ -91,16 +100,19 @@ async function machineDescription(data: unknown, versionGroup: string, apiName: 
   const move = await jsonAt(moveUrl) as { names?: { name?: unknown; language?: { name?: unknown } }[] }
   const name = move?.names?.find((entry) => entry.language?.name === 'en')?.name
   const description = descriptionOf(move, versionGroup)
-  return typeof name === 'string' && description ? `Move: ${name}. ${description}` : null
+  if (typeof name !== 'string' || !name.trim()) return null
+  return description ? `Move: ${name}. ${description}` : `Move: ${name}`
 }
 
 async function loadDescription(apiName: string, versionGroup: string): Promise<string | null> {
   const data = await jsonAt(`${itemApiUrl}/${apiName}`)
   const exact = descriptionOf(data, versionGroup)
   if (exact) return exact
-  if ((versionGroup === 'crystal' || versionGroup === 'gold-silver') && /^(tm|hm)\d+$/.test(apiName))
+  if (/^(tm|tr|hm)\d+$/.test(apiName))
     return machineDescription(data, versionGroup, apiName)
-  if (versionGroup === 'crystal' && crystalReferences.has(apiName)) {
+  const gen1 = ['red-blue', 'blue-japan', 'yellow'].includes(versionGroup)
+  const gen2 = ['gold-silver', 'crystal'].includes(versionGroup)
+  if ((gen1 && gen1References.has(apiName)) || (gen2 && gen2References.has(apiName))) {
     const reference = descriptionOf(data, 'ruby-sapphire')
     return reference ? `Reference description (Ruby/Sapphire): ${reference}` : null
   }

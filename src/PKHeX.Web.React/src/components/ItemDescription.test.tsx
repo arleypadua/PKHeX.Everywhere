@@ -85,6 +85,13 @@ describe('ItemDescription', () => {
   })
 
   it.each([
+    ['Basement Key (HG/SS)', 'basement-key', 7, 'heartgold-soulsilver'],
+    ['Basement Key (OR/AS)', 'basement-key--new-mauville', 26, 'omega-ruby-alpha-sapphire'],
+    ['Card Key (HG/SS)', 'card-key', 7, 'heartgold-soulsilver'],
+    ['Secret Key (Pt)', 'secret-key', 12, 'platinum'],
+    ['Fishing Rod (SM)', 'fishing-rod', 30, 'sun-moon'],
+    ['Fishing Rod (SM)', 'fishing-rod', 32, 'ultra-sun-ultra-moon'],
+    ['Fishing Rod (SW/SH)', 'fishing-rod--galar', 44, 'sword-shield'],
     ['Storage Key (DPPt)', 'storage-key', 10, 'diamond-pearl'],
     ['Storage Key (DPPt)', 'storage-key', 12, 'platinum'],
     ['Storage Key (OR/AS)', 'storage-key--sea-mauville', 26, 'omega-ruby-alpha-sapphire'],
@@ -111,6 +118,12 @@ describe('ItemDescription', () => {
   })
 
   it.each([
+    ['Basement Key (HG/SS)', 3],
+    ['Basement Key (OR/AS)', 7],
+    ['Card Key (HG/SS)', 4],
+    ['Secret Key (Pt)', 4],
+    ['Fishing Rod (SM)', 44],
+    ['Fishing Rod (SW/SH)', 30],
     ['Storage Key (DPPt)', 3],
     ['Storage Key (OR/AS)', 10],
     ['S.S. Ticket (HG/SS)', 4],
@@ -254,6 +267,84 @@ describe('ItemDescription', () => {
     const { container } = render(<ItemDescription name="Potion" />)
     expect(container.textContent).toBe('No description available')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['red-blue', 35],
+    ['blue-japan', 37],
+    ['yellow', 38],
+    ['gold-silver', 39],
+  ])('uses the verified item reference in %s', async (_group, versionId) => {
+    game.versionId = versionId
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text: 'Restores 50 HP.' },
+          { language: { name: 'en' }, version_group: { name: 'sun-moon' }, text: 'Restores 60 HP.' },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="Super Potion" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Reference description (Ruby/Sapphire): Restores 50 HP.')
+  })
+
+  it('uses the original-game TM move name without a later-game description', async () => {
+    game.versionId = 35
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/item/tm01')) return {
+        ok: true,
+        json: async () => ({
+          machines: [{ version_group: { name: 'red-blue' }, machine: { url: 'https://pokeapi.co/api/v2/machine/1/' } }],
+        }),
+      }
+      if (url.endsWith('/machine/1/')) return {
+        ok: true,
+        json: async () => ({ item: { name: 'tm01' }, version_group: { name: 'red-blue' }, move: { url: 'https://pokeapi.co/api/v2/move/5/' } }),
+      }
+      if (url.endsWith('/move/5/')) return {
+        ok: true,
+        json: async () => ({
+          names: [{ language: { name: 'en' }, name: 'Mega Punch' }],
+          flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, flavor_text: 'Later game move description.' }],
+        }),
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="TM01" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Move: Mega Punch')
+  })
+
+  it('uses a matching machine when a later game has no item description', async () => {
+    game.versionId = 44
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/item/tr02')) return {
+        ok: true,
+        json: async () => ({
+          machines: [{ version_group: { name: 'sword-shield' }, machine: { url: 'https://pokeapi.co/api/v2/machine/100/' } }],
+        }),
+      }
+      if (url.endsWith('/machine/100/')) return {
+        ok: true,
+        json: async () => ({ item: { name: 'tr02' }, version_group: { name: 'sword-shield' }, move: { url: 'https://pokeapi.co/api/v2/move/1/' } }),
+      }
+      if (url.endsWith('/move/1/')) return {
+        ok: true,
+        json: async () => ({
+          names: [{ language: { name: 'en' }, name: 'Test Move' }],
+          flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'sword-shield' }, flavor_text: 'Matching description.' }],
+        }),
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="TR02" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Move: Test Move. Matching description.')
   })
 
   it('uses the game-specific description for an HM with a generation suffix', async () => {

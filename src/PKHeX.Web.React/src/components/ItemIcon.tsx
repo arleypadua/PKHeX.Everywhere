@@ -8,6 +8,12 @@ const spritesUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/spr
 const numberedTmOrTr = /^T[MR]\s*\d+$/i
 
 const qualifiedSprites: Record<string, string> = {
+  'basement-key-hg-ss': 'basement-key',
+  'basement-key-or-as': 'basement-key--new-mauville',
+  'card-key-hg-ss': 'card-key',
+  'secret-key-pt': 'secret-key',
+  'fishing-rod-sm': 'fishing-rod',
+  'fishing-rod-sw-sh': 'fishing-rod--galar',
   'storage-key-dppt': 'storage-key',
   'storage-key-or-as': 'storage-key--sea-mauville',
   's-s-ticket-hg-ss': 'ss-ticket',
