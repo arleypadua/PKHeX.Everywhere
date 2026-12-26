@@ -1,16 +1,25 @@
 import { useState } from 'react'
 import { QuestionOutlined } from '@ant-design/icons'
-import { itemSlug } from './itemName'
+import { itemAlias, itemSlug } from './itemName'
 
 const spritesUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items'
 
 // PokeAPI only has per-type TM sprites and no TR sprites; the TM's move type isn't known here
 const numberedTmOrTr = /^T[MR]\s*\d+$/i
 
-const itemSpriteName = (name: string) =>
-  numberedTmOrTr.test(name.trim())
-    ? 'tm-normal'
-    : itemSlug(name)
+const qualifiedSprites: Record<string, string> = {
+  'storage-key-dppt': 'storage-key',
+  'storage-key-or-as': 'storage-key--sea-mauville',
+  's-s-ticket-hg-ss': 'ss-ticket',
+  's-s-ticket-or-as': 'ss-ticket--hoenn',
+  's-s-ticket-gp-ge': 'ss-ticket--letsgo',
+}
+
+const itemSpriteName = (name: string) => {
+  if (numberedTmOrTr.test(name.trim())) return 'tm-normal'
+  const slug = itemSlug(name)
+  return qualifiedSprites[slug] ?? itemAlias(slug)
+}
 
 interface ItemIconProps {
   name: string

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@pkhex-everywhere/react'
-import { itemSlug } from './itemName'
+import { itemAlias, itemSlug } from './itemName'
 
 const itemApiUrl = 'https://pokeapi.co/api/v2/item'
 const descriptionCache = new Map<string, string | null>()
@@ -25,7 +25,12 @@ interface PokeApiItem {
     language?: { name?: unknown }
     version_group?: { name?: unknown }
   }[]
+  machines?: { machine?: { url?: unknown }; version_group?: { name?: unknown } }[]
 }
+
+const crystalReferences = new Set([
+  'bright-powder', 'elixir', 'hyper-potion', 'leftovers', 'max-elixir', 'potion', 'rare-candy', 'ss-ticket', 'super-potion',
+])
 
 const qualifiedItems: Record<string, { apiName: string; versionGroups: string[] }> = {
   'storage-key-dppt': { apiName: 'storage-key', versionGroups: ['diamond-pearl', 'platinum'] },
@@ -44,7 +49,8 @@ const itemApiName = (name: string, versionGroup: string | undefined) => {
   const slug = itemSlug(name)
   const qualified = qualifiedItems[slug]
   if (qualified) return versionGroup && qualified.versionGroups.includes(versionGroup) ? qualified.apiName : null
-  return slug === 's-s-ticket' ? 'ss-ticket' : slug
+  if (versionGroup === 'crystal' || versionGroup === 'gold-silver' || slug === 's-s-ticket') return itemAlias(slug)
+  return slug
 }
 
 function descriptionOf(data: unknown, versionGroup: string): string | null {
@@ -59,6 +65,46 @@ function descriptionOf(data: unknown, versionGroup: string): string | null {
   if (!entry) return null
   const text = typeof entry.text === 'string' ? entry.text : entry.flavor_text
   return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : null
+}
+
+async function jsonAt(url: string): Promise<unknown> {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`Item description request failed: ${response.status}`)
+  return response.json()
+}
+
+function apiResourceUrl(url: unknown, resource: 'machine' | 'move'): string | null {
+  if (typeof url !== 'string') return null
+  const match = url.match(new RegExp(`^https://pokeapi\\.co/api/v2/${resource}/(\\d+)/?$`))
+  return match ? `https://pokeapi.co/api/v2/${resource}/${match[1]}/` : null
+}
+
+async function machineDescription(data: unknown, versionGroup: string, apiName: string): Promise<string | null> {
+  if (!data || typeof data !== 'object' || !('machines' in data)) return null
+  const machines = (data as PokeApiItem).machines
+  const machineUrl = apiResourceUrl(machines?.find((entry) => entry.version_group?.name === versionGroup)?.machine?.url, 'machine')
+  if (!machineUrl) return null
+  const machine = await jsonAt(machineUrl) as { item?: { name?: unknown }; move?: { url?: unknown }; version_group?: { name?: unknown } }
+  if (machine?.item?.name !== apiName || machine.version_group?.name !== versionGroup) return null
+  const moveUrl = apiResourceUrl(machine.move?.url, 'move')
+  if (!moveUrl) return null
+  const move = await jsonAt(moveUrl) as { names?: { name?: unknown; language?: { name?: unknown } }[] }
+  const name = move?.names?.find((entry) => entry.language?.name === 'en')?.name
+  const description = descriptionOf(move, versionGroup)
+  return typeof name === 'string' && description ? `Move: ${name}. ${description}` : null
+}
+
+async function loadDescription(apiName: string, versionGroup: string): Promise<string | null> {
+  const data = await jsonAt(`${itemApiUrl}/${apiName}`)
+  const exact = descriptionOf(data, versionGroup)
+  if (exact) return exact
+  if ((versionGroup === 'crystal' || versionGroup === 'gold-silver') && /^(tm|hm)\d+$/.test(apiName))
+    return machineDescription(data, versionGroup, apiName)
+  if (versionGroup === 'crystal' && crystalReferences.has(apiName)) {
+    const reference = descriptionOf(data, 'ruby-sapphire')
+    return reference ? `Reference description (Ruby/Sapphire): ${reference}` : null
+  }
+  return null
 }
 
 interface ItemDescriptionProps {
@@ -80,11 +126,7 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
 
     let cancelled = false
     setResult({ name: cacheKey, status: 'loading' })
-    void fetch(`${itemApiUrl}/${apiName}`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`Item description request failed: ${response.status}`)
-        return descriptionOf(await response.json(), versionGroup)
-      })
+    void loadDescription(apiName, versionGroup)
       .then((value) => {
         descriptionCache.set(cacheKey, value)
         if (!cancelled) setResult({ name: cacheKey, status: 'loaded' })

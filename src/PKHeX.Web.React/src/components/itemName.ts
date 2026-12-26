@@ -8,3 +8,14 @@ export function itemSlug(name: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 }
+
+const itemAliases: Record<string, string> = {
+  brightpowder: 'bright-powder',
+  elixer: 'elixir',
+  'max-elixer': 'max-elixir',
+  's-s-ticket': 'ss-ticket',
+}
+
+export function itemAlias(slug: string): string {
+  return itemAliases[slug] ?? slug
+}

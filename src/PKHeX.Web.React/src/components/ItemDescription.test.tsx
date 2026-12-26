@@ -125,6 +125,137 @@ describe('ItemDescription', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['BrightPowder', 'bright-powder', 'Lowers the opposing Pokémon’s accuracy.'],
+    ['Elixer', 'elixir', 'Restores 10 PP to all moves.'],
+    ['Max Elixer', 'max-elixir', 'Fully restores the PP of all moves.'],
+    ['Potion', 'potion', 'Restores 20 HP.'],
+    ['Super Potion', 'super-potion', 'Restores 50 HP.'],
+    ['Hyper Potion', 'hyper-potion', 'Restores 200 HP.'],
+    ['Leftovers', 'leftovers', 'Restores HP during battle.'],
+    ['S.S. Ticket', 'ss-ticket', 'The ticket required for sailing on a ferry.'],
+  ])('uses the verified Crystal reference for %s', async (name, slug, text) => {
+    game.versionId = 41
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'sun-moon' }, text: 'Different game.' },
+          { language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name={name} />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
+    expect(container.textContent).toBe(`Reference description (Ruby/Sapphire): ${text}`)
+  })
+
+  it('prefers a Crystal description when one becomes available', async () => {
+    game.versionId = 41
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text: 'Reference.' },
+          { language: { name: 'en' }, version_group: { name: 'crystal' }, text: 'Crystal description.' },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="Rare Candy" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Crystal description.')
+  })
+
+  it('does not use a reference description for an unverified Crystal item', async () => {
+    game.versionId = 41
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text: 'Unverified description.' }],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="Unverified Crystal Item" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('No description available')
+  })
+
+  it('loads the move for a Crystal TM instead of using a later game TM', async () => {
+    game.versionId = 41
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/item/tm01')) return {
+        ok: true,
+        json: async () => ({
+          flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'ruby-sapphire' }, text: 'Focus Punch.' }],
+          machines: [
+            { version_group: { name: 'ruby-sapphire' }, machine: { url: 'https://pokeapi.co/api/v2/machine/6/' } },
+            { version_group: { name: 'crystal' }, machine: { url: 'https://pokeapi.co/api/v2/machine/5/' } },
+          ],
+        }),
+      }
+      if (url.endsWith('/machine/5/')) return {
+        ok: true,
+        json: async () => ({ item: { name: 'tm01' }, version_group: { name: 'crystal' }, move: { url: 'https://pokeapi.co/api/v2/move/223/' } }),
+      }
+      if (url.endsWith('/move/223/')) return {
+        ok: true,
+        json: async () => ({
+          names: [{ language: { name: 'en' }, name: 'Dynamic Punch' }],
+          flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'crystal' }, flavor_text: 'An attack that always confuses.' }],
+        }),
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="TM01" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Move: Dynamic Punch. An attack that always confuses.')
+    expect(fetch).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not use a machine from a different game', async () => {
+    game.versionId = 41
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        machines: [{ version_group: { name: 'ruby-sapphire' }, machine: { url: 'https://pokeapi.co/api/v2/machine/6/' } }],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="TM02" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not follow a machine URL outside PokeAPI', async () => {
+    game.versionId = 41
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        machines: [{ version_group: { name: 'crystal' }, machine: { url: 'https://example.com/api/v2/machine/5/' } }],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="TM03" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not use a Crystal reference for a ROM hack', () => {
+    game.versionId = 41
+    game.formatId = 'custom'
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="Potion" />)
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('uses the game-specific description for an HM with a generation suffix', async () => {
     game.versionId = 12
     const fetch = vi.fn().mockResolvedValue({
