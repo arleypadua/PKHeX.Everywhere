@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { QuestionOutlined } from '@ant-design/icons'
-import { itemAlias, itemSlug } from './itemName'
+import { itemAlias, itemSlug, zCrystalName } from './itemName'
 
 const spritesUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items'
 
@@ -23,6 +23,8 @@ const qualifiedSprites: Record<string, string> = {
 
 const itemSpriteName = (name: string) => {
   if (numberedTmOrTr.test(name.trim())) return 'tm-normal'
+  const crystal = zCrystalName(name)
+  if (crystal) return crystal
   const slug = itemSlug(name)
   return qualifiedSprites[slug] ?? itemAlias(slug)
 }

@@ -75,6 +75,10 @@ describe('ItemDescription', () => {
     ['TM100', 'tm100', 3],
     ["King's Rock", 'kings-rock', 3],
     ['King\u2019s Rock', 'kings-rock', 1],
+    ['Upgrade', 'up-grade', 3],
+    ['Leek', 'stick', 44],
+    ['Health Feather', 'health-wing', 20],
+    ['Lunar Feather', 'lunar-wing', 10],
   ])('looks up %s with the PokeAPI name %s', async (name, slug, versionId) => {
     const fetch = vi.fn().mockResolvedValue(response('Item description.'))
     vi.stubGlobal('fetch', fetch)
@@ -267,6 +271,111 @@ describe('ItemDescription', () => {
     const { container } = render(<ItemDescription name="Potion" />)
     expect(container.textContent).toBe('No description available')
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('shares an in-flight lookup and updates every subscriber', async () => {
+    let resolve!: (value: Response) => void
+    const fetch = vi.fn().mockReturnValue(new Promise<Response>((done) => { resolve = done }))
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(
+      <>
+        <ItemDescription name="Concurrent Test Item" />
+        <ItemDescription name="Concurrent Test Item" />
+      </>,
+    )
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await act(async () => resolve(response('Shared description.')))
+    expect(container.textContent).toBe('Shared description.Shared description.')
+  })
+
+  it('shares all requests in an in-flight machine lookup', async () => {
+    game.versionId = 41
+    let resolveMachine!: (value: unknown) => void
+    const fetch = vi.fn(async (url: string) => {
+      if (url.endsWith('/item/tm04')) return {
+        ok: true,
+        json: async () => ({ machines: [{ version_group: { name: 'crystal' }, machine: { url: 'https://pokeapi.co/api/v2/machine/50/' } }] }),
+      }
+      if (url.endsWith('/machine/50/')) return {
+        ok: true,
+        json: () => new Promise((resolve) => { resolveMachine = resolve }),
+      }
+      if (url.endsWith('/move/200/')) return {
+        ok: true,
+        json: async () => ({
+          names: [{ language: { name: 'en' }, name: 'Test Move' }],
+          flavor_text_entries: [{ language: { name: 'en' }, version_group: { name: 'crystal' }, flavor_text: 'Crystal move.' }],
+        }),
+      }
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="TM04" />)
+    await act(async () => {})
+    rerender(<><ItemDescription name="TM04" /><ItemDescription name="TM04" /></>)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await act(async () => resolveMachine({
+      item: { name: 'tm04' }, version_group: { name: 'crystal' }, move: { url: 'https://pokeapi.co/api/v2/move/200/' },
+    }))
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(container.textContent).toBe('Move: Test Move. Crystal move.Move: Test Move. Crystal move.')
+  })
+
+  it('retries a shared lookup after a failure', async () => {
+    const fetch = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(response('Recovered.'))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(
+      <>
+        <ItemDescription name="Retry Shared Test Item" />
+        <ItemDescription name="Retry Shared Test Item" />
+      </>,
+    )
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toBe('Description unavailableDescription unavailable')
+    rerender(<ItemDescription name="Retry Shared Test Item" enabled={false} />)
+    rerender(<ItemDescription name="Retry Shared Test Item" />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toBe('Recovered.')
+  })
+
+  it('reuses an in-flight lookup when its subscriber remounts', async () => {
+    let resolve!: (value: Response) => void
+    const fetch = vi.fn().mockReturnValue(new Promise<Response>((done) => { resolve = done }))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="Reopened Test Item" />)
+    rerender(<ItemDescription name="Reopened Test Item" enabled={false} />)
+    rerender(<ItemDescription name="Reopened Test Item" />)
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await act(async () => resolve(response('Reopened description.')))
+    expect(container.textContent).toBe('Reopened description.')
+  })
+
+  it('keeps held and key-item Z-Crystal descriptions separate', async () => {
+    game.versionId = 30
+    const fetch = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: url.endsWith('--held')
+          ? [{ language: { name: 'en' }, version_group: { name: 'sun-moon' }, text: 'Held crystal.' }]
+          : [{ language: { name: 'en' }, version_group: { name: 'ultra-sun-ultra-moon' }, text: 'Key crystal.' }],
+      }),
+    }))
+    vi.stubGlobal('fetch', fetch)
+    const { container, rerender } = render(<ItemDescription name="Normalium Z" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Held crystal.')
+    rerender(<ItemDescription name="Normalium Z [Z]" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('No description available')
+    game.versionId = 32
+    rerender(<ItemDescription name="Normalium Z [Z]" />)
+    await act(async () => {})
+    expect(container.textContent).toBe('Key crystal.')
+    expect(fetch).toHaveBeenCalledWith('https://pokeapi.co/api/v2/item/normalium-z--held')
+    expect(fetch).toHaveBeenCalledWith('https://pokeapi.co/api/v2/item/normalium-z--bag')
+    expect(fetch).toHaveBeenCalledTimes(3)
   })
 
   it.each([

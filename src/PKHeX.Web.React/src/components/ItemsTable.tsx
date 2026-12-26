@@ -68,7 +68,7 @@ function ItemInfo({ item }: { item: OwnedItem }) {
   return (
     <Popover
       title={item.name}
-      trigger="hover"
+      trigger={['hover', 'focus']}
       onOpenChange={setOpen}
       content={
         <Descriptions
@@ -88,7 +88,9 @@ function ItemInfo({ item }: { item: OwnedItem }) {
         />
       }
     >
-      <span style={{ cursor: 'help' }}>{item.name}</span>
+      <button type="button" style={{ cursor: 'help', background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit' }}>
+        {item.name}
+      </button>
     </Popover>
   )
 }

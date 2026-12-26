@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Popover, Select, Space } from 'antd'
 import { ItemDescription } from './ItemDescription'
 import { ItemIcon } from './ItemIcon'
@@ -21,31 +21,58 @@ interface ItemSelectProps<T extends Item> {
 
 export function ItemSelect<T extends Item>({ items, label, value, placeholder = 'Select an item', onChange }: ItemSelectProps<T>) {
   const [search, setSearch] = useState('')
+  const [focused, setFocused] = useState(false)
+  const [dropdownOpen, setDropdownOpen] = useState(false)
+  const [activeId, setActiveId] = useState<number>()
+  const descriptionId = useId()
   const uniqueItems = items.filter((item, index) => items.findIndex((candidate) => candidate.id === item.id) === index)
+  const preview = uniqueItems.find((item) => item.id === (dropdownOpen ? activeId : value))
 
   return (
-    <Select<number, { value: number; label: string; icon: boolean; isUnknown?: boolean }>
-      value={value}
-      aria-label={label}
-      placeholder={placeholder}
-      style={{ width: '100%' }}
-      showSearch={{ searchValue: search, onSearch: setSearch, optionFilterProp: 'label' }}
-      virtual
-      options={uniqueItems.map((item) => ({ value: item.id, label: item.name, icon: hasIcon(item), isUnknown: item.isUnknown }))}
-      optionRender={({ data }) => <ItemOption icon={data.icon} name={data.label} isUnknown={data.isUnknown} />}
-      labelRender={({ value, label }) => (
-        <ItemOption
-          icon={uniqueItems.some((item) => item.id === Number(value) && hasIcon(item))}
-          name={String(label)}
-          isUnknown={uniqueItems.find((item) => item.id === Number(value))?.isUnknown}
+    <Popover
+      title={preview?.name}
+      trigger="focus"
+      placement="right"
+      open={focused && !!preview}
+      onOpenChange={setFocused}
+      content={preview && <ItemDescription name={preview.name} isUnknown={preview.isUnknown} enabled={focused} />}
+    >
+      <div style={{ width: '100%' }}>
+        <Select<number, { value: number; label: string; icon: boolean; isUnknown?: boolean }>
+          value={value}
+          aria-label={label ?? 'Item'}
+          aria-describedby={focused && preview ? descriptionId : undefined}
+          placeholder={placeholder}
+          style={{ width: '100%' }}
+          showSearch={{ searchValue: search, onSearch: setSearch, optionFilterProp: 'label' }}
+          virtual
+          options={uniqueItems.map((item) => ({ value: item.id, label: item.name, icon: hasIcon(item), isUnknown: item.isUnknown }))}
+          optionRender={({ data }) => <ItemOption icon={data.icon} name={data.label} isUnknown={data.isUnknown} />}
+          labelRender={({ value, label }) => (
+            <ItemOption
+              icon={uniqueItems.some((item) => item.id === Number(value) && hasIcon(item))}
+              name={String(label)}
+              isUnknown={uniqueItems.find((item) => item.id === Number(value))?.isUnknown}
+            />
+          )}
+          onActive={(id) => setActiveId(id ?? undefined)}
+          onOpenChange={(open) => {
+            setDropdownOpen(open)
+            if (!open) setActiveId(undefined)
+          }}
+          onSelect={() => setSearch('')}
+          onChange={(id) => {
+            const item = items.find((item) => item.id === id)
+            if (item) onChange(item)
+          }}
         />
-      )}
-      onSelect={() => setSearch('')}
-      onChange={(id) => {
-        const item = items.find((item) => item.id === id)
-        if (item) onChange(item)
-      }}
-    />
+        {focused && preview && (
+          <span id={descriptionId} role="status" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>
+            {preview.name}: <ItemDescription name={preview.name} isUnknown={preview.isUnknown} />
+          </span>
+        )}
+      </div>
+    </Popover>
   )
 }
 

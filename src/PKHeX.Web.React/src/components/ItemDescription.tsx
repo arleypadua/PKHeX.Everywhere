@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@pkhex-everywhere/react'
-import { itemAlias, itemSlug } from './itemName'
+import { itemAlias, itemSlug, zCrystalName } from './itemName'
 
 const itemApiUrl = 'https://pokeapi.co/api/v2/item'
 const descriptionCache = new Map<string, string | null>()
+const pendingDescriptions = new Map<string, Promise<string | null>>()
 
 const versionGroups: Record<number, string> = {
   1: 'ruby-sapphire', 2: 'ruby-sapphire', 3: 'emerald', 4: 'firered-leafgreen', 5: 'firered-leafgreen',
@@ -56,6 +57,8 @@ const itemApiName = (name: string, versionGroup: string | undefined) => {
     const number = machine[2].replace(/^0+(?=\d)/, '').padStart(2, '0')
     return `${machine[1].toLowerCase()}${number}`
   }
+  const crystal = zCrystalName(name)
+  if (crystal) return crystal
   const slug = itemSlug(name)
   const qualified = qualifiedItems[slug]
   if (qualified) return versionGroup && qualified.versionGroups.includes(versionGroup) ? qualified.apiName : null
@@ -119,6 +122,19 @@ async function loadDescription(apiName: string, versionGroup: string): Promise<s
   return null
 }
 
+function getDescription(cacheKey: string, apiName: string, versionGroup: string): Promise<string | null> {
+  const pending = pendingDescriptions.get(cacheKey)
+  if (pending) return pending
+  const request = loadDescription(apiName, versionGroup)
+    .then((value) => {
+      descriptionCache.set(cacheKey, value)
+      return value
+    })
+    .finally(() => pendingDescriptions.delete(cacheKey))
+  pendingDescriptions.set(cacheKey, request)
+  return request
+}
+
 interface ItemDescriptionProps {
   name: string
   isUnknown?: boolean
@@ -138,9 +154,8 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
 
     let cancelled = false
     setResult({ name: cacheKey, status: 'loading' })
-    void loadDescription(apiName, versionGroup)
-      .then((value) => {
-        descriptionCache.set(cacheKey, value)
+    void getDescription(cacheKey, apiName, versionGroup)
+      .then(() => {
         if (!cancelled) setResult({ name: cacheKey, status: 'loaded' })
       })
       .catch(() => {
