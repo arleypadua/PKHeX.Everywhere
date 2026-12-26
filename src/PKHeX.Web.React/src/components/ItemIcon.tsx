@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { QuestionOutlined } from '@ant-design/icons'
+import { itemSlug } from './itemName'
 
 const spritesUrl = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items'
 
@@ -9,12 +10,7 @@ const numberedTmOrTr = /^T[MR]\s*\d+$/i
 const itemSpriteName = (name: string) =>
   numberedTmOrTr.test(name.trim())
     ? 'tm-normal'
-    : name
-        .trim()
-        .toLowerCase()
-        .replaceAll('é', 'e')
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
+    : itemSlug(name)
 
 interface ItemIconProps {
   name: string

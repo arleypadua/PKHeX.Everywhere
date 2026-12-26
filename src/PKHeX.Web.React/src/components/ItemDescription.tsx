@@ -1,33 +1,46 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@pkhex-everywhere/react'
+import { itemSlug } from './itemName'
 
 const itemApiUrl = 'https://pokeapi.co/api/v2/item'
 const descriptionCache = new Map<string, string | null>()
+
+const versionGroups: Record<number, string> = {
+  1: 'ruby-sapphire', 2: 'ruby-sapphire', 3: 'emerald', 4: 'firered-leafgreen', 5: 'firered-leafgreen',
+  7: 'heartgold-soulsilver', 8: 'heartgold-soulsilver', 10: 'diamond-pearl', 11: 'diamond-pearl', 12: 'platinum',
+  20: 'black-white', 21: 'black-white', 22: 'black-2-white-2', 23: 'black-2-white-2', 24: 'x-y', 25: 'x-y',
+  26: 'omega-ruby-alpha-sapphire', 27: 'omega-ruby-alpha-sapphire',
+  30: 'sun-moon', 31: 'sun-moon', 32: 'ultra-sun-ultra-moon', 33: 'ultra-sun-ultra-moon',
+  35: 'red-blue', 36: 'red-blue', 37: 'blue-japan', 38: 'yellow', 39: 'gold-silver', 40: 'gold-silver', 41: 'crystal',
+  42: 'lets-go-pikachu-lets-go-eevee', 43: 'lets-go-pikachu-lets-go-eevee',
+  44: 'sword-shield', 45: 'sword-shield', 47: 'legends-arceus',
+  48: 'brilliant-diamond-shining-pearl', 49: 'brilliant-diamond-shining-pearl',
+  50: 'scarlet-violet', 51: 'scarlet-violet', 52: 'legends-za', 53: 'champions',
+}
 
 interface PokeApiItem {
   flavor_text_entries?: {
     text?: unknown
     flavor_text?: unknown
     language?: { name?: unknown }
+    version_group?: { name?: unknown }
   }[]
 }
 
 const itemApiName = (name: string) => {
   const tmOrTr = name.trim().match(/^T([MR])\s*(\d+)$/i)
-  if (tmOrTr) return `${tmOrTr[1].toLowerCase()}${tmOrTr[2].padStart(2, '0')}`
-  return name
-    .trim()
-    .toLowerCase()
-    .replaceAll('é', 'e')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
+  if (tmOrTr) return `t${tmOrTr[1].toLowerCase()}${tmOrTr[2].padStart(2, '0')}`
+  return itemSlug(name)
 }
 
-function descriptionOf(data: unknown): string | null {
+function descriptionOf(data: unknown, versionGroup: string): string | null {
   if (!data || typeof data !== 'object' || !('flavor_text_entries' in data)) return null
   const entries = (data as PokeApiItem).flavor_text_entries
   const entry = entries?.find(
     (candidate) =>
-      candidate.language?.name === 'en' && (typeof candidate.text === 'string' || typeof candidate.flavor_text === 'string'),
+      candidate.language?.name === 'en' &&
+      candidate.version_group?.name === versionGroup &&
+      (typeof candidate.text === 'string' || typeof candidate.flavor_text === 'string'),
   )
   if (!entry) return null
   const text = typeof entry.text === 'string' ? entry.text : entry.flavor_text
@@ -41,37 +54,40 @@ interface ItemDescriptionProps {
 }
 
 export function ItemDescription({ name, isUnknown = false, enabled = true }: ItemDescriptionProps) {
+  const game = useQuery('game.version')
   const [result, setResult] = useState<{ name: string; status: 'loading' | 'failed' | 'loaded' } | null>(null)
   const apiName = itemApiName(name)
+  const versionGroup = game && game.formatId === null ? versionGroups[game.versionId] : undefined
+  const cacheKey = `${versionGroup}:${apiName}`
 
   useEffect(() => {
-    if (!enabled || isUnknown) return
-    if (!apiName || descriptionCache.has(apiName)) return
+    if (!enabled || isUnknown || !versionGroup) return
+    if (!apiName || descriptionCache.has(cacheKey)) return
 
     let cancelled = false
-    setResult({ name: apiName, status: 'loading' })
+    setResult({ name: cacheKey, status: 'loading' })
     void fetch(`${itemApiUrl}/${apiName}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`Item description request failed: ${response.status}`)
-        return descriptionOf(await response.json())
+        return descriptionOf(await response.json(), versionGroup)
       })
       .then((value) => {
-        descriptionCache.set(apiName, value)
-        if (!cancelled) setResult({ name: apiName, status: 'loaded' })
+        descriptionCache.set(cacheKey, value)
+        if (!cancelled) setResult({ name: cacheKey, status: 'loaded' })
       })
       .catch(() => {
-        if (!cancelled) setResult({ name: apiName, status: 'failed' })
+        if (!cancelled) setResult({ name: cacheKey, status: 'failed' })
       })
 
     return () => {
       cancelled = true
     }
-  }, [apiName, enabled, isUnknown])
+  }, [apiName, cacheKey, enabled, isUnknown, versionGroup])
 
   if (!enabled) return 'Hover to load description'
-  if (isUnknown) return 'No description available'
+  if (isUnknown || !versionGroup) return 'No description available'
   if (!apiName) return 'Description unavailable'
-  if (descriptionCache.has(apiName)) return descriptionCache.get(apiName) ?? 'No description available'
-  if (result?.name === apiName && result.status === 'failed') return 'Description unavailable'
+  if (descriptionCache.has(cacheKey)) return descriptionCache.get(cacheKey) ?? 'No description available'
+  if (result?.name === cacheKey && result.status === 'failed') return 'Description unavailable'
   return 'Loading...'
 }

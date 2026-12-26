@@ -11,4 +11,9 @@ describe('ItemIcon', () => {
     rerender(<ItemIcon name="Potion" />)
     expect(container.querySelector('img')?.getAttribute('src')).toContain('/potion.png')
   })
+
+  it.each(["King's Rock", 'King\u2019s Rock'])('uses the correct sprite for %s', (name) => {
+    const { container } = render(<ItemIcon name={name} />)
+    expect(container.querySelector('img')?.getAttribute('src')).toContain('/kings-rock.png')
+  })
 })
