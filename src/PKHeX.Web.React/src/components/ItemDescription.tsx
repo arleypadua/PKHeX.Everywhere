@@ -28,8 +28,11 @@ interface PokeApiItem {
 }
 
 const itemApiName = (name: string) => {
-  const tmOrTr = name.trim().match(/^T([MR])\s*(\d+)$/i)
-  if (tmOrTr) return `t${tmOrTr[1].toLowerCase()}${tmOrTr[2].padStart(2, '0')}`
+  const machine = name.trim().match(/^(TM|TR|HM)\s*(\d+)(?:\s*\(G[1-9]\))?$/i)
+  if (machine) {
+    const number = machine[2].replace(/^0+(?=\d)/, '').padStart(2, '0')
+    return `${machine[1].toLowerCase()}${number}`
+  }
   return itemSlug(name)
 }
 

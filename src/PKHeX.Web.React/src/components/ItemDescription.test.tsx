@@ -70,6 +70,9 @@ describe('ItemDescription', () => {
   it.each([
     ['TM01', 'tm01', 3],
     ['TR 1', 'tr01', 3],
+    ['TM009', 'tm09', 3],
+    ['TR000', 'tr00', 3],
+    ['TM100', 'tm100', 3],
     ["King's Rock", 'kings-rock', 3],
     ['King\u2019s Rock', 'kings-rock', 1],
   ])('looks up %s with the PokeAPI name %s', async (name, slug, versionId) => {
@@ -79,6 +82,24 @@ describe('ItemDescription', () => {
     render(<ItemDescription name={name} />)
     await act(async () => {})
     expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
+  })
+
+  it('uses the game-specific description for an HM with a generation suffix', async () => {
+    game.versionId = 12
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'emerald' }, text: 'Dive.' },
+          { language: { name: 'en' }, version_group: { name: 'platinum' }, text: 'Rock Climb.' },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name="HM08 (G4)" />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith('https://pokeapi.co/api/v2/item/hm08')
+    expect(container.textContent).toBe('Rock Climb.')
   })
 
   it('uses the loaded game version and keeps cached descriptions separate', async () => {
