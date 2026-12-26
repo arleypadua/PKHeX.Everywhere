@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Popover, Select, Space } from 'antd'
 import { ItemDescription } from './ItemDescription'
 import { ItemIcon } from './ItemIcon'
@@ -25,7 +25,19 @@ export function ItemSelect<T extends Item>({ items, label, value, placeholder = 
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [activeId, setActiveId] = useState<number>()
   const descriptionId = useId()
-  const uniqueItems = items.filter((item, index) => items.findIndex((candidate) => candidate.id === item.id) === index)
+  const uniqueItems = useMemo(() => {
+    const seen = new Set<number>()
+    return items.filter((item) => {
+      const id = item.id
+      if (seen.has(id)) return false
+      seen.add(id)
+      return true
+    })
+  }, [items])
+  const options = useMemo(
+    () => uniqueItems.map((item) => ({ value: item.id, label: item.name, icon: hasIcon(item), isUnknown: item.isUnknown })),
+    [uniqueItems],
+  )
   const preview = uniqueItems.find((item) => item.id === (dropdownOpen ? activeId : value))
 
   return (
@@ -46,7 +58,7 @@ export function ItemSelect<T extends Item>({ items, label, value, placeholder = 
           style={{ width: '100%' }}
           showSearch={{ searchValue: search, onSearch: setSearch, optionFilterProp: 'label' }}
           virtual
-          options={uniqueItems.map((item) => ({ value: item.id, label: item.name, icon: hasIcon(item), isUnknown: item.isUnknown }))}
+          options={options}
           optionRender={({ data }) => <ItemOption icon={data.icon} name={data.label} isUnknown={data.isUnknown} />}
           labelRender={({ value, label }) => (
             <ItemOption

@@ -17,6 +17,35 @@ beforeAll(() => {
 })
 
 describe('ItemSelect', () => {
+  it('deduplicates large item lists without repeatedly scanning earlier entries', async () => {
+    let idReads = 0
+    const items = Array.from({ length: 200 }, (_, id) => ({
+      get id() { idReads++; return id },
+      name: `Item ${id}`,
+    }))
+
+    const { container } = render(<ItemSelect items={items} value={1} onChange={() => {}} />)
+    expect(idReads).toBeLessThan(items.length * 30)
+
+    const initialReads = idReads
+    const input = container.querySelector<HTMLInputElement>('input[role="combobox"]')!
+    await act(async () => { input.focus() })
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', keyCode: 40, bubbles: true })) })
+    expect(idReads - initialReads).toBeLessThan(items.length * 2)
+  })
+
+  it('keeps the first duplicate and updates when the item list changes', async () => {
+    const { container, rerender } = render(
+      <ItemSelect items={[{ id: 1, name: 'First' }, { id: 1, name: 'Duplicate' }]} value={1} onChange={() => {}} />,
+    )
+    const input = container.querySelector<HTMLInputElement>('input[role="combobox"]')!
+    await act(async () => { input.focus() })
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('First: Description of First')
+
+    rerender(<ItemSelect items={[{ id: 1, name: 'Updated' }, { id: 1, name: 'Duplicate' }]} value={1} onChange={() => {}} />)
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('Updated: Description of Updated')
+  })
+
   it('exposes the selected and keyboard-highlighted descriptions', async () => {
     const { container } = render(
       <ItemSelect items={[{ id: 1, name: 'Potion' }, { id: 2, name: 'Elixir' }]} value={2} onChange={() => {}} />,
