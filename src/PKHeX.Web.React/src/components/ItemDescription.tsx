@@ -27,13 +27,24 @@ interface PokeApiItem {
   }[]
 }
 
-const itemApiName = (name: string) => {
+const qualifiedItems: Record<string, { apiName: string; versionGroups: string[] }> = {
+  'storage-key-dppt': { apiName: 'storage-key', versionGroups: ['diamond-pearl', 'platinum'] },
+  'storage-key-or-as': { apiName: 'storage-key--sea-mauville', versionGroups: ['omega-ruby-alpha-sapphire'] },
+  's-s-ticket-hg-ss': { apiName: 'ss-ticket', versionGroups: ['heartgold-soulsilver'] },
+  's-s-ticket-or-as': { apiName: 'ss-ticket--hoenn', versionGroups: ['omega-ruby-alpha-sapphire'] },
+  's-s-ticket-gp-ge': { apiName: 'ss-ticket--letsgo', versionGroups: ['lets-go-pikachu-lets-go-eevee'] },
+}
+
+const itemApiName = (name: string, versionGroup: string | undefined) => {
   const machine = name.trim().match(/^(TM|TR|HM)\s*(\d+)(?:\s*\(G[1-9]\))?$/i)
   if (machine) {
     const number = machine[2].replace(/^0+(?=\d)/, '').padStart(2, '0')
     return `${machine[1].toLowerCase()}${number}`
   }
-  return itemSlug(name)
+  const slug = itemSlug(name)
+  const qualified = qualifiedItems[slug]
+  if (qualified) return versionGroup && qualified.versionGroups.includes(versionGroup) ? qualified.apiName : null
+  return slug === 's-s-ticket' ? 'ss-ticket' : slug
 }
 
 function descriptionOf(data: unknown, versionGroup: string): string | null {
@@ -59,8 +70,8 @@ interface ItemDescriptionProps {
 export function ItemDescription({ name, isUnknown = false, enabled = true }: ItemDescriptionProps) {
   const game = useQuery('game.version')
   const [result, setResult] = useState<{ name: string; status: 'loading' | 'failed' | 'loaded' } | null>(null)
-  const apiName = itemApiName(name)
   const versionGroup = game && game.formatId === null ? versionGroups[game.versionId] : undefined
+  const apiName = itemApiName(name, versionGroup)
   const cacheKey = `${versionGroup}:${apiName}`
 
   useEffect(() => {
@@ -89,6 +100,7 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
 
   if (!enabled) return 'Hover to load description'
   if (isUnknown || !versionGroup) return 'No description available'
+  if (apiName === null) return 'No description available'
   if (!apiName) return 'Description unavailable'
   if (descriptionCache.has(cacheKey)) return descriptionCache.get(cacheKey) ?? 'No description available'
   if (result?.name === cacheKey && result.status === 'failed') return 'Description unavailable'

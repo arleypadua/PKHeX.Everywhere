@@ -84,6 +84,47 @@ describe('ItemDescription', () => {
     expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
   })
 
+  it.each([
+    ['Storage Key (DPPt)', 'storage-key', 10, 'diamond-pearl'],
+    ['Storage Key (DPPt)', 'storage-key', 12, 'platinum'],
+    ['Storage Key (OR/AS)', 'storage-key--sea-mauville', 26, 'omega-ruby-alpha-sapphire'],
+    ['S.S. Ticket (HG/SS)', 'ss-ticket', 7, 'heartgold-soulsilver'],
+    ['S.S. Ticket (OR/AS)', 'ss-ticket--hoenn', 26, 'omega-ruby-alpha-sapphire'],
+    ['S.S. Ticket (GP/GE)', 'ss-ticket--letsgo', 42, 'lets-go-pikachu-lets-go-eevee'],
+    ['S.S. Ticket', 'ss-ticket', 3, 'emerald'],
+  ])('looks up %s for %s in the selected game', async (name, slug, versionId, group) => {
+    game.versionId = versionId
+    const fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        flavor_text_entries: [
+          { language: { name: 'en' }, version_group: { name: 'other-game' }, text: 'Wrong game.' },
+          { language: { name: 'en' }, version_group: { name: group }, text: `${group} description.` },
+        ],
+      }),
+    })
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name={name} />)
+    await act(async () => {})
+    expect(fetch).toHaveBeenCalledWith(`https://pokeapi.co/api/v2/item/${slug}`)
+    expect(container.textContent).toBe(`${group} description.`)
+  })
+
+  it.each([
+    ['Storage Key (DPPt)', 3],
+    ['Storage Key (OR/AS)', 10],
+    ['S.S. Ticket (HG/SS)', 4],
+    ['S.S. Ticket (OR/AS)', 7],
+    ['S.S. Ticket (GP/GE)', 26],
+  ])('does not use %s for a different game', (name, versionId) => {
+    game.versionId = versionId
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { container } = render(<ItemDescription name={name} />)
+    expect(container.textContent).toBe('No description available')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('uses the game-specific description for an HM with a generation suffix', async () => {
     game.versionId = 12
     const fetch = vi.fn().mockResolvedValue({
