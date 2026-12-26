@@ -9,9 +9,9 @@
     "watch": "npx eleventy --watch"
   },
   "devDependencies": {
-    "@11ty/eleventy": "^3.0.0"
+    "@11ty/eleventy": "^3.2.0"
   },
   "dependencies": {
-    "luxon": "^3.6.1"
+    "luxon": "^3.7.2"
   }
 }

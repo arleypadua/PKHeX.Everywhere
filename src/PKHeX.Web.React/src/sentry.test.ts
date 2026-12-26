@@ -79,8 +79,8 @@ describe('Sentry', () => {
   it('captures uncaught errors and unhandled rejections', async () => {
     start()
 
-    window.onerror?.('Uncaught Error: Boom', 'app.js', 1, 1, new Error('Boom'))
-    window.onunhandledrejection?.(Object.assign(new Event('unhandledrejection'), { reason: new Error('Rejected') }) as PromiseRejectionEvent)
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Uncaught Error: Boom', filename: 'app.js', lineno: 1, colno: 1, error: new Error('Boom') }))
+    window.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: new Error('Rejected') }))
     await flush()
 
     expect(events.map((event) => event.exception?.values?.[0]?.value)).toEqual(['Boom', 'Rejected'])
@@ -92,7 +92,7 @@ describe('Sentry', () => {
     const error = new Error('adsbygoogle.push() error: No slot size for availableWidth=216')
     error.stack = `TagError: ${error.message}\n    at ${adSense}:1:2345`
 
-    window.onerror?.('Uncaught TagError', adSense, 1, 2345, error)
+    window.dispatchEvent(new ErrorEvent('error', { message: 'Uncaught TagError', filename: adSense, lineno: 1, colno: 2345, error }))
     await flush()
 
     expect(events).toEqual([])
