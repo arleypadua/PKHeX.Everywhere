@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Flex, InputNumber, Modal } from 'antd'
 import type { AddableItem, Pouch } from '@pkhex-everywhere/engine'
 import { ItemDescription } from '../../components/ItemDescription'
@@ -14,7 +14,7 @@ export function AddItemModal({ pouch, onClose }: AddItemModalProps) {
   const [item, setItem] = useState<AddableItem>()
   const [count, setCount] = useState<number | null>(null)
   const { submit, saving } = useSetItem()
-  const addableItems = [...pouch.addable].sort((a, b) => a.name.localeCompare(b.name))
+  const addableItems = useMemo(() => [...pouch.addable].sort((a, b) => a.name.localeCompare(b.name)), [pouch.addable])
 
   const selectItem = (selected: AddableItem) => {
     setItem(selected)
