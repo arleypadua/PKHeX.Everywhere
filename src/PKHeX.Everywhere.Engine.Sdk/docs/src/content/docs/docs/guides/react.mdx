@@ -113,6 +113,18 @@ const details = useQuery('pokemon.details', { source: 'party', slot: 0 })
 
 While a refetch runs, the hook keeps showing the previous value.
 
+### Loading part of a page
+
+An uncached query suspends until it resolves. For content opened after an interaction, put a `Suspense` boundary around the content rather than the whole page. This keeps the surrounding controls visible while it loads.
+
+```tsx
+<Suspense fallback={<span>Loading details...</span>}>
+  <ItemDetails />
+</Suspense>
+```
+
+Query errors still reach the nearest error boundary. Loading a different save clears the query cache, so the content may suspend again.
+
 ## Hooks that need a save
 
 Most hooks throw `no-save` when no save is loaded, so render them inside `<RequireGame>`. A hook that runs without a save fails with a message naming the call and the fix, and the error's `code` stays `no-save`. The same goes for `no-draft`.
