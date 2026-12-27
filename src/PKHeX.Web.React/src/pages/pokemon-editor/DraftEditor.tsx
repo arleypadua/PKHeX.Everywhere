@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Flex, Tabs } from 'antd'
+import { Suspense, type ReactNode } from 'react'
+import { Flex, Spin, Tabs } from 'antd'
 import { draftHandle } from '@pkhex-everywhere/engine'
 import { usePokemon, usePokemonDetails } from '@pkhex-everywhere/react'
 import { PageHeader } from '../../components/PageHeader'
@@ -25,11 +25,11 @@ export function DraftEditor({ actions }: DraftEditorProps) {
       {details.legality && <LegalityBanner legality={details.legality} />}
       <Tabs
         items={[
-          { key: 'description', label: 'Description', children: <DescriptionTab /> },
-          { key: 'metConditions', label: 'Met Conditions', children: <MetConditionsTab /> },
-          { key: 'stats', label: 'Stats', children: <StatsTab /> },
-          { key: 'moves', label: 'Moves', children: <MovesTab /> },
-          { key: 'trainer', label: 'Trainer', children: <TrainerTab /> },
+          { key: 'description', label: 'Description', children: <Suspense fallback={<Spin />}><DescriptionTab /></Suspense> },
+          { key: 'metConditions', label: 'Met Conditions', children: <Suspense fallback={<Spin />}><MetConditionsTab /></Suspense> },
+          { key: 'stats', label: 'Stats', children: <Suspense fallback={<Spin />}><StatsTab /></Suspense> },
+          { key: 'moves', label: 'Moves', children: <Suspense fallback={<Spin />}><MovesTab /></Suspense> },
+          { key: 'trainer', label: 'Trainer', children: <Suspense fallback={<Spin />}><TrainerTab /></Suspense> },
         ]}
       />
       <Flex justify="end">{actions}</Flex>

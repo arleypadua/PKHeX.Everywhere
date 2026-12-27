@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { useQuery } from '@pkhex-everywhere/react'
 import { itemAlias, itemSlug, zCrystalName } from './itemName'
 
@@ -144,6 +144,12 @@ interface ItemDescriptionProps {
 }
 
 export function ItemDescription({ name, isUnknown = false, enabled = true }: ItemDescriptionProps) {
+  if (!enabled) return 'Hover to load description'
+  if (isUnknown) return 'No description available'
+  return <Suspense fallback="Loading..."><ItemDescriptionContent name={name} /></Suspense>
+}
+
+function ItemDescriptionContent({ name }: { name: string }) {
   const game = useQuery('game.version')
   const [result, setResult] = useState<{ name: string; status: 'loading' | 'failed' | 'loaded' } | null>(null)
   const versionGroup = game && game.formatId === null ? versionGroups[game.versionId] : undefined
@@ -151,7 +157,7 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
   const cacheKey = `${versionGroup}:${apiName}`
 
   useEffect(() => {
-    if (!enabled || isUnknown || !versionGroup || !apiName) return
+    if (!versionGroup || !apiName) return
 
     let cancelled = false
     const listeners = descriptionListeners.get(cacheKey) ?? new Set()
@@ -173,10 +179,9 @@ export function ItemDescription({ name, isUnknown = false, enabled = true }: Ite
       listeners.delete(notify)
       if (listeners.size === 0) descriptionListeners.delete(cacheKey)
     }
-  }, [apiName, cacheKey, enabled, isUnknown, versionGroup])
+  }, [apiName, cacheKey, versionGroup])
 
-  if (!enabled) return 'Hover to load description'
-  if (isUnknown || !versionGroup) return 'No description available'
+  if (!versionGroup) return 'No description available'
   if (apiName === null) return 'No description available'
   if (!apiName) return 'Description unavailable'
   if (descriptionCache.has(cacheKey)) return descriptionCache.get(cacheKey) ?? 'No description available'
